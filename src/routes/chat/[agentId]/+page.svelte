@@ -24,14 +24,15 @@
     shortcuts.filter(s => s.name.toLowerCase().startsWith(shortcutFilter.toLowerCase()))
   );
 
-  marked.setOptions({
-    highlight(code: string, lang: string) {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(code, { language: lang }).value;
-      }
-      return hljs.highlightAuto(code).value;
-    }
-  });
+  const renderer = new marked.Renderer();
+  renderer.code = function ({ text, lang }: { text: string; lang?: string }) {
+    const language = lang && hljs.getLanguage(lang) ? lang : undefined;
+    const highlighted = language
+      ? hljs.highlight(text, { language }).value
+      : hljs.highlightAuto(text).value;
+    return `<pre><code class="hljs${language ? ` language-${language}` : ''}">${highlighted}</code></pre>`;
+  };
+  marked.setOptions({ renderer });
 
   function scrollToBottom() {
     if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
