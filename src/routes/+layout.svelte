@@ -1,12 +1,24 @@
 <script lang="ts">
-	import favicon from '$lib/assets/favicon.svg';
-	import '../app.css';
+  import { supabase } from '$lib/supabase';
+  import { goto } from '$app/navigation';
+  import { page } from '$app/state';
 
-	let { children } = $props();
+  let { data, children } = $props();
+  let user = $state(data.user);
+
+  supabase.auth.onAuthStateChange((event, session) => {
+    user = session?.user ?? null;
+    if (event === 'SIGNED_IN') goto('/chat');
+    if (event === 'SIGNED_OUT') goto('/login');
+  });
+
+  $effect(() => {
+    if (!user && page.url.pathname !== '/login') {
+      goto('/login');
+    }
+  });
 </script>
 
-<svelte:head>
-	<link rel="icon" href={favicon} />
-</svelte:head>
-
-{@render children()}
+<div class="min-h-screen bg-[#FAF9F6] dark:bg-[#1A1A2E] text-gray-900 dark:text-gray-100" style="font-family: 'Inter', sans-serif;">
+  {@render children()}
+</div>
