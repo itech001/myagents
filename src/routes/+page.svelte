@@ -7,6 +7,6 @@
   });
 </script>
 
-<div class="flex items-center justify-center h-screen">
-  <p class="text-gray-500">Redirecting...</p>
+<div style="display: flex; align-items: center; justify-content: center; height: calc(100vh - 56px);">
+  <p style="color: var(--color-text-tertiary);">Redirecting...</p>
 </div>

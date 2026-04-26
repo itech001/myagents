@@ -1,19 +1,18 @@
-import { supabase } from './supabase';
-import type { ChatRequest } from './types';
+import type { Agent, ChatMessage } from './types';
 
-async function getToken() {
-  const { data: { session } } = await supabase.auth.getSession();
-  return session?.access_token ?? '';
-}
-
-export async function* streamChat(req: ChatRequest): AsyncGenerator<string> {
+export async function* streamChat(
+  agent: Agent,
+  messages: ChatMessage[]
+): AsyncGenerator<string> {
   const response = await fetch('/api/chat', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${await getToken()}`
-    },
-    body: JSON.stringify(req)
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      base_url: agent.base_url,
+      api_key: agent.api_key,
+      model: agent.model,
+      messages
+    })
   });
 
   if (!response.ok) {
@@ -54,17 +53,15 @@ export async function* streamChat(req: ChatRequest): AsyncGenerator<string> {
 export function resolveShortcut(
   input: string,
   shortcuts: { name: string; content: string }[]
-): { shortcut_name?: string; custom_input?: string; content: string } {
+): { content: string } {
   const match = input.match(/^\/(\S+)(?:\s+(.*))?$/s);
   if (!match) return { content: input };
 
   const [, name, rest] = match;
-  const shortcut = shortcuts.find((s) => s.name === name);
+  const shortcut = shortcuts.find(s => s.name === name);
   if (!shortcut) return { content: input };
 
   return {
-    shortcut_name: name,
-    custom_input: rest ?? '',
     content: `${shortcut.content}\n\n${rest ?? ''}`
   };
 }

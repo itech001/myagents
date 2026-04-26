@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { listPrompts, createPrompt, updatePrompt, deletePrompt } from '$lib/prompts';
-  import { listAgents } from '$lib/agents';
-  import { onMount } from 'svelte';
+  import { listShortcuts, createShortcut, updateShortcut, deleteShortcut, downloadConfigJson, readConfigFile, importConfig, listAgents } from '$lib/storage';
   import type { PromptShortcut, PromptShortcutFormData, Agent } from '$lib/types';
 
   let prompts = $state<PromptShortcut[]>([]);
@@ -10,18 +8,13 @@
   let showForm = $state(false);
   let form = $state<PromptShortcutFormData>({ name: '', content: '', agent_ids: [] });
   let error = $state('');
+  let importFileInput: HTMLInputElement | undefined = $state();
 
-  onMount(async () => {
-    await Promise.all([loadPrompts(), loadAgents()]);
-  });
-
-  async function loadPrompts() {
-    try { prompts = await listPrompts(); } catch (e: any) { error = e.message; }
+  function load() {
+    prompts = listShortcuts();
+    agents = listAgents();
   }
-
-  async function loadAgents() {
-    try { agents = await listAgents(); } catch (e: any) { error = e.message; }
-  }
+  load();
 
   function resetForm() {
     form = { name: '', content: '', agent_ids: [] };
@@ -31,7 +24,7 @@
 
   function startEdit(p: PromptShortcut) {
     editing = p;
-    form = { name: p.name, content: p.content, agent_ids: p.agent_ids ?? [] };
+    form = { name: p.name, content: p.content, agent_ids: [...p.agent_ids] };
     showForm = true;
   }
 
@@ -41,100 +34,136 @@
     else form.agent_ids.push(id);
   }
 
-  async function handleSubmit(e: SubmitEvent) {
+  function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
     error = '';
     try {
-      if (editing) { await updatePrompt(editing.id, form); }
-      else { await createPrompt(form); }
+      if (editing) { updateShortcut(editing.id, form); }
+      else { createShortcut(form); }
       resetForm();
-      await loadPrompts();
+      load();
     } catch (e: any) { error = e.message; }
   }
 
-  async function handleDelete(id: string) {
+  function handleDelete(id: string) {
     if (!confirm('Delete this shortcut?')) return;
-    try { await deletePrompt(id); await loadPrompts(); } catch (e: any) { error = e.message; }
+    deleteShortcut(id);
+    load();
   }
 
   function agentName(id: string) {
     return agents.find(a => a.id === id)?.name ?? id;
   }
+
+  function handleExport() {
+    downloadConfigJson();
+  }
+
+  async function handleImport() {
+    if (!importFileInput) return;
+    const file = importFileInput.files?.[0];
+    if (!file) return;
+    try {
+      const config = await readConfigFile(file);
+      importConfig(config);
+      load();
+      error = '';
+    } catch (e: any) {
+      error = e.message;
+    }
+    importFileInput.value = '';
+  }
+
+  function btnBase(bg: string, color: string): string {
+    return `padding: 6px 16px; border-radius: var(--radius-lg); font-size: 13px; font-weight: 500; border: none; cursor: pointer; transition: all 0.15s; background: ${bg}; color: ${color};`;
+  }
 </script>
 
-<svelte:head><title>Settings — Prompt Shortcuts</title></svelte:head>
+<svelte:head><title>ClawChat — Prompt Shortcuts</title></svelte:head>
 
-<div class="max-w-3xl mx-auto p-8">
-  <div class="flex items-center justify-between mb-6">
-    <h1 class="text-2xl font-semibold">Prompt Shortcuts</h1>
-    <div class="flex gap-3">
-      <a href="/settings/agents" class="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">Agents</a>
-      <button onclick={() => { resetForm(); showForm = true; }} class="px-4 py-2 rounded-xl bg-[#D97757] text-white hover:bg-[#C86A4A] transition-colors">+ Add Shortcut</button>
+<div style="max-width: 720px; margin: 0 auto; padding: 40px 24px;">
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 32px;">
+    <h1 style="font-family: var(--font-serif); font-size: 28px; font-weight: 500; margin: 0;">Prompt Shortcuts</h1>
+    <div style="display: flex; gap: 8px;">
+      <a href="/settings/agents" style={btnBase('var(--color-surface-warm)', 'var(--color-text-charcoal)') + 'text-decoration: none; display: inline-flex; align-items: center;'}>Agents</a>
+      <button onclick={handleExport} style={btnBase('var(--color-surface-warm)', 'var(--color-text-charcoal)')}>Export</button>
+      <label style={btnBase('var(--color-surface-warm)', 'var(--color-text-charcoal)') + 'cursor: pointer; display: inline-flex; align-items: center;'}>
+    Import
+    <input bind:this={importFileInput} type="file" accept=".json" onchange={handleImport} style="display: none;" />
+  </label>
+      <button onclick={() => { resetForm(); showForm = true; }} style={btnBase('var(--color-brand)', 'var(--color-surface-elevated)')}>+ Add Shortcut</button>
     </div>
   </div>
 
   {#if error}
-    <p class="text-red-500 mb-4">{error}</p>
+    <p style="color: var(--color-error); margin-bottom: 16px; font-size: 14px;">{error}</p>
   {/if}
 
   {#if showForm}
-    <div class="bg-white dark:bg-[#252540] rounded-2xl shadow-lg p-6 mb-6">
-      <h2 class="text-lg font-medium mb-4">{editing ? 'Edit Shortcut' : 'New Shortcut'}</h2>
-      <form onsubmit={handleSubmit} class="space-y-4">
+    <div style="background: var(--color-surface); border-radius: var(--radius-xl); padding: 24px; margin-bottom: 24px; border: 1px solid var(--color-border);">
+      <h2 style="font-family: var(--font-serif); font-size: 18px; font-weight: 500; margin: 0 0 20px 0;">{editing ? 'Edit Shortcut' : 'New Shortcut'}</h2>
+      <form onsubmit={handleSubmit} style="display: flex; flex-direction: column; gap: 16px;">
         <div>
-          <label class="block text-sm font-medium mb-1">Command Name</label>
-          <div class="flex items-center gap-1">
-            <span class="text-gray-400">/</span>
-            <input bind:value={form.name} required placeholder="review" class="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-[#1A1A2E] focus:outline-none focus:ring-2 focus:ring-[#D97757]" />
+          <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--color-text-secondary);">Command Name</label>
+          <div style="display: flex; align-items: center; gap: 4px;">
+            <span style="color: var(--color-text-tertiary);">/</span>
+            <input bind:value={form.name} required placeholder="review" style="flex: 1;" />
           </div>
         </div>
         <div>
-          <label class="block text-sm font-medium mb-1">Prompt Content</label>
-          <textarea bind:value={form.content} required rows="4" placeholder="You are an expert code reviewer..." class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-[#1A1A2E] focus:outline-none focus:ring-2 focus:ring-[#D97757] resize-y"></textarea>
+          <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--color-text-secondary);">Prompt Content</label>
+          <textarea bind:value={form.content} required rows="4" placeholder="You are an expert code reviewer..." style="width: 100%; resize: vertical;"></textarea>
         </div>
-        <div>
-          <label class="block text-sm font-medium mb-2">Available for Agents</label>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">Leave empty for all agents</p>
-          <div class="flex flex-wrap gap-2">
-            {#each agents as agent (agent.id)}
-              <button type="button" onclick={() => toggleAgentId(agent.id)} class="px-3 py-1.5 rounded-lg text-sm border transition-colors {form.agent_ids.includes(agent.id) ? 'bg-[#D97757] text-white border-[#D97757]' : 'border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700'}">
-                {agent.type === 'openclaw' ? '🦞' : '🤖'} {agent.name}
-              </button>
-            {/each}
+        {#if agents.length > 0}
+          <div>
+            <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--color-text-secondary);">Available for Agents</label>
+            <p style="font-size: 12px; color: var(--color-text-tertiary); margin: 0 0 8px 0;">Leave empty for all agents</p>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+              {#each agents as agent (agent.id)}
+                <button
+                  type="button"
+                  onclick={() => toggleAgentId(agent.id)}
+                  style="padding: 6px 12px; border-radius: var(--radius-md); font-size: 13px; border: 1px solid {form.agent_ids.includes(agent.id) ? 'var(--color-brand)' : 'var(--color-border-warm)'}; cursor: pointer; transition: all 0.15s; background: {form.agent_ids.includes(agent.id) ? 'var(--color-brand)' : 'var(--color-surface)'}; color: {form.agent_ids.includes(agent.id) ? 'var(--color-surface-elevated)' : 'var(--color-text)'};"
+                >
+                  🤖 {agent.name}
+                </button>
+              {/each}
+            </div>
           </div>
-        </div>
-        <div class="flex gap-3">
-          <button type="submit" class="px-6 py-2.5 rounded-xl bg-[#D97757] text-white hover:bg-[#C86A4A] transition-colors">{editing ? 'Update' : 'Create'}</button>
-          <button type="button" onclick={resetForm} class="px-6 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">Cancel</button>
+        {/if}
+        <div style="display: flex; gap: 8px;">
+          <button type="submit" style={btnBase('var(--color-brand)', 'var(--color-surface-elevated)') + 'padding: 8px 24px;'}>{editing ? 'Update' : 'Create'}</button>
+          <button type="button" onclick={resetForm} style={btnBase('var(--color-surface-warm)', 'var(--color-text-charcoal)')}>Cancel</button>
         </div>
       </form>
     </div>
   {/if}
 
-  <div class="space-y-3">
+  <div style="display: flex; flex-direction: column; gap: 12px;">
     {#each prompts as prompt (prompt.id)}
-      <div class="bg-white dark:bg-[#252540] rounded-2xl shadow p-5">
-        <div class="flex items-center justify-between">
-          <div>
-            <span class="font-medium font-mono">/{prompt.name}</span>
+      <div style="background: var(--color-surface); border-radius: var(--radius-md); padding: 20px; border: 1px solid var(--color-border);">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="font-weight: 500; font-family: monospace; font-size: 15px;">/{prompt.name}</span>
             {#if prompt.agent_ids && prompt.agent_ids.length > 0}
-              <span class="ml-2 text-xs text-gray-500 dark:text-gray-400">→ {prompt.agent_ids.map(id => agentName(id)).join(', ')}</span>
+              <span style="font-size: 12px; color: var(--color-text-tertiary);">→ {prompt.agent_ids.map(id => agentName(id)).join(', ')}</span>
             {:else}
-              <span class="ml-2 text-xs px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">All agents</span>
+              <span style="font-size: 11px; padding: 2px 8px; border-radius: var(--radius-2xl); background: rgba(92,184,92,0.1); color: #5cb85c;">All agents</span>
             {/if}
           </div>
-          <div class="flex gap-2">
-            <button onclick={() => startEdit(prompt)} class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">Edit</button>
-            <button onclick={() => handleDelete(prompt.id)} class="px-3 py-1.5 rounded-lg text-red-500 text-sm hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">Delete</button>
+          <div style="display: flex; gap: 8px;">
+            <button onclick={() => startEdit(prompt)} style={btnBase('var(--color-surface-warm)', 'var(--color-text-charcoal)')}>Edit</button>
+            <button onclick={() => handleDelete(prompt.id)} style={btnBase('transparent', 'var(--color-error)') + 'padding: 6px 12px;'}>Delete</button>
           </div>
         </div>
-        <p class="text-sm text-gray-500 dark:text-gray-400 mt-2 line-clamp-2">{prompt.content}</p>
+        <p style="font-size: 14px; color: var(--color-text-tertiary); margin: 8px 0 0 0; line-clamp-2: 2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.5;">{prompt.content}</p>
       </div>
     {:else}
-      <p class="text-gray-500 dark:text-gray-400 text-center py-8">No shortcuts yet. Click "+ Add Shortcut" to create one.</p>
+      <div style="text-align: center; padding: 48px 0;">
+        <p style="font-size: 36px; margin: 0 0 12px 0;">⚡</p>
+        <p style="color: var(--color-text-tertiary); margin: 0 0 16px 0; font-size: 15px;">No shortcuts yet.</p>
+        <button onclick={() => { resetForm(); showForm = true; }} style={btnBase('var(--color-brand)', 'var(--color-surface-elevated)') + 'padding: 8px 24px;'}>+ Add Your First Shortcut</button>
+      </div>
     {/each}
-  </div>
-  <div class="mt-6">
-    <a href="/chat" class="text-[#D97757] hover:underline">← Back to Chat</a>
   </div>
 </div>

@@ -1,8 +1,81 @@
 @import "tailwindcss";
 
+:root {
+  --color-bg: #f5f4ed;
+  --color-surface: #faf9f5;
+  --color-surface-elevated: #ffffff;
+  --color-surface-warm: #e8e6dc;
+  --color-surface-dark: #30302e;
+  --color-dark: #141413;
+  --color-text: #141413;
+  --color-text-secondary: #5e5d59;
+  --color-text-tertiary: #87867f;
+  --color-text-dark-warm: #3d3d3a;
+  --color-text-charcoal: #4d4c48;
+  --color-text-on-dark: #b0aea5;
+  --color-brand: #c96442;
+  --color-brand-hover: #b5593b;
+  --color-brand-light: #d97757;
+  --color-border: #f0eee6;
+  --color-border-warm: #e8e6dc;
+  --color-border-dark: #30302e;
+  --color-ring: #d1cfc5;
+  --color-focus: #3898ec;
+  --color-error: #b53333;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-sans: Inter, system-ui, -apple-system, sans-serif;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --shadow-whisper: rgba(0,0,0,0.05) 0px 4px 24px;
+  --shadow-ring: 0px 0px 0px 1px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  color: var(--color-text);
+  line-height: 1.2;
+}
+
+input, textarea, select {
+  font-family: var(--font-sans);
+  color: var(--color-text);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-warm);
+  background: var(--color-surface);
+  padding: 8px 12px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+input:focus, textarea:focus, select:focus {
+  border-color: var(--color-focus);
+  box-shadow: 0 0 0 3px rgba(56, 152, 236, 0.15);
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--color-text-tertiary);
+}
+
 .chat-markdown pre {
   background: #1e1e2e;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-xl);
   padding: 1rem;
   overflow-x: auto;
   margin: 0.5rem 0;
@@ -13,7 +86,7 @@
 .chat-markdown p code {
   background: rgba(0, 0, 0, 0.06);
   padding: 0.125rem 0.375rem;
-  border-radius: 0.25rem;
+  border-radius: 4px;
   font-size: 0.875rem;
 }
 .chat-markdown p {
@@ -25,7 +98,7 @@
   margin: 0.25rem 0;
 }
 .chat-markdown h1, .chat-markdown h2, .chat-markdown h3 {
-  font-weight: 600;
+  font-weight: 500;
   margin: 0.75rem 0 0.25rem;
 }
 .line-clamp-2 {
